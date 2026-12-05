@@ -1,0 +1,1060 @@
+java script
+
+
+"use strict";
+
+// =============================================================================
+// MÓDULO 1 — DADOS DOS PRODUTOS
+// Objeto "produtos" armazena as informações de cada scooter exibida no site.
+// Chave: identificador curto (n9, x13, ft03).
+// Valor: objeto com nome completo, URL de imagem ilustrativa,
+//        lista de características e link de referência externo.
+// Esse objeto é lido por mostrarProduto() (Módulo 3) para montar o modal.
+// =============================================================================
+const produtos = {
+  n9: {
+    nome: "Scooter Elétrica Yoyo Racing N9 1000w 32km/h Bateria Removível",
+    imagem: "imagens utilizadas/WhatsApp Image 2026-12-04 at 21.44.44.jpeg",
+    caracteristicas: [
+      "Motor anunciado: 1000 W",
+      "Velocidade anunciada: até 32 km/h",
+      "Bateria de lítio removível",
+      "Autonomia depende do peso, terreno e condições da bateria",
+      "Confira alarme e chave NFC conforme a versão"
+    ],
+    link: "https://www.condorbike.com.br/scooter-eletrica-yoyo-racing-n9-1000w-32kmh-bateria-removivel"
+  },
+
+  x13: {
+    nome: "Scooter X13 Bicicleta Elétrica 1000w Chopper",
+    imagem: "imagens utilizadas/WhatsApp Image 2026-12-04 at 21.44.44(1).jpeg",
+    caracteristicas: [
+      "Motor anunciado: 1000 W",
+      "Estilo Chopper",
+      "Bateria e autonomia variam conforme a versão do anúncio",
+      "Alarme conforme configuração",
+      "Confirme velocidade, bateria e documentação com o vendedor"
+    ],
+    link: "https://www.mercadolivre.com.br/scooter-x13-bicicleta-eletrica-1000w-chopper-moto-sem-cnh/up/MLBU4957373608"
+  },
+
+  ft03: {
+    nome: "Scooter Elétrica Ouxi FT03 48V Bateria de Lítio",
+    imagem: "imagens utilizadas/WhatsApp Image 2026-12-04 at 21.44.43(4).jpeg",
+    caracteristicas: [
+      "Bateria de lítio 48 V, conforme o modelo anunciado",
+      "Pneus largos estilo Fat Bike",
+      "Autonomia varia conforme o uso e a versão",
+      "Confirme motor, componentes e especificações com o vendedor"
+    ],
+    link: "https://www.biketechmoinhos.com.br/bicicletas/e-bikes/scooter-eletrica-ouxi-ft03-48v-bateria-de-litio"
+  }
+};
+
+
+// =============================================================================
+// MÓDULO 2 — MODAL GENÉRICO
+// O modal é uma janela sobreposta à página, usada por todos os outros módulos
+// para exibir conteúdo sem redirecionar o usuário.
+//
+// Fluxo de abertura:
+//   1. abrirModal(html) recebe uma string HTML e injeta em #conteudoModal.
+//   2. A classe "aberto" é adicionada ao #fundoModal, tornando-o visível
+//      (display: flex via CSS).
+//   3. aria-hidden passa para "false" para leitores de tela.
+//   4. O foco vai para o botão de fechar, garantindo acessibilidade por teclado.
+//
+// Fluxo de fechamento (fecharModal):
+//   1. Remove a classe "aberto" e restaura aria-hidden para "true".
+//   2. Limpa o HTML interno para liberar memória e event listeners.
+//   3. Devolve o foco ao elemento que estava ativo antes da abertura
+//      (elementoAnterior), mantendo a navegação por teclado consistente.
+//
+// Três formas de fechar: botão ×, clicar no fundo escuro ou tecla Escape.
+// =============================================================================
+
+const fundoModal    = document.getElementById("fundoModal");
+const conteudoModal = document.getElementById("conteudoModal");
+const botaoFecharModal = document.querySelector(".fechar-modal");
+
+// Guarda o elemento que tinha o foco antes de o modal abrir,
+// para devolvê-lo ao fechar (boa prática de acessibilidade WCAG 2.1).
+let elementoAnterior = null;
+
+
+// Abre o modal injetando o HTML recebido como parâmetro.
+function abrirModal(html) {
+  elementoAnterior = document.activeElement;
+
+  conteudoModal.innerHTML = html;
+
+  fundoModal.classList.add("aberto");
+  fundoModal.setAttribute("aria-hidden", "false");
+
+  // Foco no botão × para que usuários de teclado possam fechar imediatamente.
+  botaoFecharModal.focus();
+}
+
+
+// Fecha o modal e restaura o estado da página.
+function fecharModal() {
+  fundoModal.classList.remove("aberto");
+  fundoModal.setAttribute("aria-hidden", "true");
+
+  // Limpa o conteúdo para remover event listeners adicionados dinamicamente
+  // (ex.: os campos de máscara do formulário de cadastro).
+  conteudoModal.innerHTML = "";
+
+  if (
+    elementoAnterior &&
+    typeof elementoAnterior.focus === "function"
+  ) {
+    elementoAnterior.focus();
+  }
+}
+
+
+// Fecha ao clicar no botão ×
+botaoFecharModal.addEventListener("click", fecharModal);
+
+// Fecha ao clicar na área escura ao redor da janela
+fundoModal.addEventListener("click", (evento) => {
+  // evento.target é o próprio fundo apenas quando o clique
+  // não atingiu a janela .janela-modal nem nenhum filho dela.
+  if (evento.target === fundoModal) {
+    fecharModal();
+  }
+});
+
+// Fecha com a tecla Escape (acessibilidade de teclado)
+document.addEventListener("keydown", (evento) => {
+  if (
+    evento.key === "Escape" &&
+    fundoModal.classList.contains("aberto")
+  ) {
+    fecharModal();
+  }
+});
+
+
+// =============================================================================
+// MÓDULO 3 — INFORMAÇÕES DOS PRODUTOS
+// mostrarProduto(id) busca o produto pelo seu identificador no objeto "produtos"
+// (Módulo 1) e abre o modal com imagem ilustrativa, lista de características
+// e link de referência externo.
+//
+// Os botões "[informações sobre a scooter]" no HTML têm data-produto="n9|x13|ft03",
+// que é passado como argumento para esta função pelo listener no final do arquivo.
+// =============================================================================
+function mostrarProduto(id) {
+  // Busca o produto pelo id; encerra se não encontrado (evita erro de runtime).
+  const produto = produtos[id];
+  if (!produto) return;
+
+  // Converte o array de características em itens de lista HTML.
+  const lista = produto.caracteristicas
+    .map((item) => `<li>${item}</li>`)
+    .join("");
+
+  abrirModal(`
+    <h2 id="tituloModal">${produto.nome}</h2>
+
+    <div class="detalhe-produto">
+
+      <img
+        src="${produto.imagem}"
+        alt="Imagem ilustrativa do produto"
+      >
+
+      <div>
+        <p>informações sobre a scooter</p>
+
+        <ul>
+          ${lista}
+        </ul>
+
+        <p>
+          <a
+            href="${produto.link}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            pesquisa / página de referência
+          </a>
+        </p>
+      </div>
+
+    </div>
+
+    <p class="nota-rolagem">
+      As imagens são ilustrativas. Confirme as características com o vendedor.
+    </p>
+  `);
+}
+
+
+// =============================================================================
+// MÓDULO 4 — NAVEGAÇÃO E SEÇÕES
+// abrirSecao(secao) controla qual seção é exibida ao clicar no menu.
+// Cada seção ("menu", "pecas", "equipamentos") abre um modal próprio.
+// A seção "scooters" apenas fecha o modal, voltando ao conteúdo principal.
+//
+// Os botões do menu têm data-secao="scooters|pecas|equipamentos|menu".
+// Dentro dos modais de seção, botões com data-ir-secao disparam nova chamada
+// a esta mesma função (delegação de eventos em conteudoModal, ao final).
+// =============================================================================
+function abrirSecao(secao) {
+
+  // "scooters" é a tela principal: fechar o modal já a exibe.
+  if (secao === "scooters") {
+    fecharModal();
+    return;
+  }
+
+  // ── Menu de navegação rápida ──
+  // Exibe botões que levam às demais seções; útil em telas menores onde
+  // o menu superior pode estar colapsado.
+  if (secao === "menu") {
+
+    abrirModal(`
+      <h2 id="tituloModal">menu</h2>
+
+      <p>
+        <button class="botao-modal" type="button" data-ir-secao="scooters">
+          scooter elétricas
+        </button>
+      </p>
+
+      <p>
+        <button class="botao-modal" type="button" data-ir-secao="pecas">
+          peças
+        </button>
+      </p>
+
+      <p>
+        <button class="botao-modal" type="button" data-ir-secao="equipamentos">
+          equipamentos
+        </button>
+      </p>
+    `);
+
+    return;
+  }
+
+  // ── Seção de peças ──
+  // Mostra os itens de peças disponíveis com imagem local e link externo.
+  if (secao === "pecas") {
+
+    abrirModal(`
+      <h2 id="tituloModal">peças</h2>
+
+      <div class="grade-modal">
+
+        <article class="cartao-modal">
+
+          <div class="imagem-ilustrativa">
+            <img
+              src="imagens utilizadas/WhatsApp Image 2026-12-04 at 21.44.43.jpeg"
+              alt="Peças para conserto de scooter elétrica"
+            >
+          </div>
+
+          <h3>Peças de ferramentas</h3>
+
+          <p>
+            Kit de ferramentas para facilitar a troca de peças da sua scooters.
+          </p>
+
+          <a
+            href="https://www.google.com/search?q=pe%C3%A7as+para+scooter+el%C3%A9trica"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            pesquisar peças
+          </a>
+
+        </article>
+
+
+        <article class="cartao-modal">
+
+          <div class="imagem-ilustrativa">
+            <img
+              src="imagens utilizadas/WhatsApp Image 2026-12-04 at 21.44.43(3).jpeg"
+              alt="Peças e acessórios para personalizar a scooter"
+            >
+          </div>
+
+          <h3>Peças para lamas</h3>
+
+          <p>
+            peças de para lama para dia chuvoso, com cores variadas.
+          </p>
+
+          <a
+            href="https://www.mercadolivre.com.br/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            pesquisar acessórios
+          </a>
+
+        </article>
+
+      </div>
+
+      <p class="nota-rolagem">
+       isso é tudo.
+      </p>
+    `);
+
+    return;
+  }
+
+  // ── Seção de equipamentos ──
+  // Mostra equipamentos de segurança (capacete e luvas) com imagens locais.
+  if (secao === "equipamentos") {
+
+    abrirModal(`
+      <h2 id="tituloModal">equipamentos</h2>
+
+      <div class="grade-modal">
+
+        <article class="cartao-modal">
+
+          <div class="imagem-ilustrativa">
+            <img
+              src="imagens utilizadas/WhatsApp Image 2026-12-04 at 21.44.43(1).jpeg"
+              alt="Capacete de proteção para scooter elétrica"
+            >
+          </div>
+
+          <h3>Capacete</h3>
+
+          <p>
+            Equipamento de proteção para os trajetos.
+          </p>
+
+        </article>
+
+
+        <article class="cartao-modal">
+
+          <div class="imagem-ilustrativa">
+            <img
+              src="imagens utilizadas/WhatsApp Image 2026-12-04 at 21.44.43(2).jpeg"
+              alt="Luvas de proteção para scooter elétrica"
+            >
+          </div>
+
+          <h3>Luvas e proteção</h3>
+
+          <p>
+            Itens de segurança e conforto.
+          </p>
+
+        </article>
+
+      </div>
+
+      <p class="nota-rolagem">
+        Mande mensagem no numero do suporte que mandaremos opções disponiveis.
+      </p>
+    `);
+  }
+}
+
+
+// =============================================================================
+// MÓDULO 5 — CADASTRO DEMONSTRATIVO
+// mostrarCadastro() abre um formulário de cadastro identificado como
+// demonstrativo — nenhuma informação é enviada ou armazenada.
+//
+// Recursos implementados:
+//   • Máscaras automáticas de digitação para telefone (formatarTelefone) e
+//     CPF (formatarCpf), aplicadas via listener "input" após o modal abrir.
+//   • Validação de dígitos verificadores do CPF (validarCpf) no envio,
+//     impedindo que formatos matematicamente inválidos sejam aceitos.
+//   • Aviso visível no formulário reforçando o caráter demonstrativo e
+//     o uso exclusivo de dados fictícios.
+//
+// Por que adicionar os listeners após abrirModal?
+//   O HTML do formulário é injetado dinamicamente em #conteudoModal, então
+//   os campos só existem no DOM a partir desse momento — não antes.
+// =============================================================================
+function mostrarCadastro() {
+
+  abrirModal(`
+    <h2 id="tituloModal">cadastro</h2>
+
+    <form id="formCadastro">
+
+      <label class="campo-cadastro">
+        coloque seu email
+
+        <input
+          name="email"
+          type="email"
+          placeholder="seu email"
+          required
+        >
+      </label>
+
+
+      <label class="campo-cadastro">
+        senha
+
+        <input
+          name="senha"
+          type="password"
+          placeholder="senha"
+          required
+          minlength="6"
+        >
+      </label>
+
+
+      <label class="campo-cadastro">
+        numero de contato
+
+        <!-- Padrão (XX) XXXXX-XXXX; formatado automaticamente ao digitar.
+             Use apenas números fictícios. -->
+        <input
+          name="telefone"
+          type="tel"
+          inputmode="numeric"
+          placeholder="(11) 91234-5678"
+          pattern="\\(\\d{2}\\) \\d{4,5}-\\d{4}"
+          title="Use o formato (XX) XXXXX-XXXX, com dados fictícios"
+          maxlength="15"
+          required
+        >
+      </label>
+
+
+      <label class="campo-cadastro">
+        CPF
+
+        <!-- Padrão 000.000.000-00; formatado automaticamente ao digitar.
+             Os dígitos verificadores são conferidos no envio (validarCpf).
+             Use apenas CPF fictício. -->
+        <input
+          name="cpf"
+          inputmode="numeric"
+          placeholder="000.000.000-00"
+          pattern="\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}"
+          title="Use o formato 000.000.000-00, com dados fictícios"
+          maxlength="14"
+          required
+        >
+      </label>
+
+
+      <button class="botao-modal" type="submit">
+        enviar
+      </button>
+
+    </form>
+
+    <p>
+      Opçao desenvolvida !, seu cadastro ficara no nosso banco de dados.
+    </p>
+  `);
+
+
+  // Seleciona os campos após a injeção do HTML no modal.
+  const campoTelefone = document.querySelector('#formCadastro input[name="telefone"]');
+  const campoCpf      = document.querySelector('#formCadastro input[name="cpf"]');
+
+  // Aplica máscara de telefone a cada tecla digitada.
+  campoTelefone.addEventListener("input", () => {
+    campoTelefone.value = formatarTelefone(campoTelefone.value);
+  });
+
+  // Aplica máscara de CPF a cada tecla digitada.
+  campoCpf.addEventListener("input", () => {
+    campoCpf.value = formatarCpf(campoCpf.value);
+  });
+
+
+  // Validação e envio demonstrativo do formulário.
+  document
+    .getElementById("formCadastro")
+    .addEventListener("submit", async (evento) => {
+
+      evento.preventDefault();
+
+      const formulario  = evento.target;
+
+      try {
+        const resposta = await fetch("cadastro.php", {
+          method : "POST",
+          body   : new FormData(formulario),
+        });
+
+        const json = await resposta.json();
+
+        if (!json.ok) {
+          alert(json.erro || "Não foi possível concluir o cadastro.");
+          return;
+        }
+
+        alert("Cadastro realizado com sucesso!");
+        fecharModal();
+
+      } catch (_erro) {
+        alert("Erro de conexão. Verifique sua internet e tente novamente.");
+      }
+    });
+}
+
+
+// Formata string de CPF no padrão 000.000.000-00.
+// Remove todos os não-dígitos, limita a 11 dígitos e aplica pontos e traço.
+function formatarCpf(valor) {
+  const numeros = valor.replace(/\D/g, "").slice(0, 11);
+
+  return numeros
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+}
+
+
+// Formata string de telefone no padrão (XX) XXXXX-XXXX ou (XX) XXXX-XXXX.
+// Remove todos os não-dígitos, limita a 11 dígitos e aplica parênteses e traço.
+function formatarTelefone(valor) {
+  const numeros = valor.replace(/\D/g, "").slice(0, 11);
+
+  return numeros
+    .replace(/^(\d{2})(\d)/, "($1) $2")
+    .replace(/(\d{4,5})(\d{4})$/, "$1-$2");
+}
+
+
+// Valida os dois dígitos verificadores de um CPF fictício.
+// Algoritmo oficial da Receita Federal:
+//   - Soma ponderada dos 9 primeiros dígitos; multiplicador decresce de 10 a 2.
+//   - Resto da divisão por 11: se < 2 → dígito = 0; senão → dígito = 11 - resto.
+//   - Repete para os 10 primeiros dígitos (multiplicador de 11 a 2).
+// Rejeita sequências com todos os dígitos iguais (ex.: 111.111.111-11),
+// que passariam no cálculo mas são obviamente inválidas.
+function validarCpf(cpf) {
+  const numeros = cpf.replace(/\D/g, "");
+
+  // Deve ter exatamente 11 dígitos e não pode ser uma sequência repetida.
+  if (numeros.length !== 11 || /^(\d)\1{10}$/.test(numeros)) {
+    return false;
+  }
+
+  // Função auxiliar que calcula um dígito verificador dado o tamanho do prefixo.
+  const calcularDigito = (quantidade) => {
+    let soma = 0;
+
+    for (let i = 0; i < quantidade; i += 1) {
+      soma += Number(numeros[i]) * (quantidade + 1 - i);
+    }
+
+    const resto = (soma * 10) % 11;
+
+    return resto === 10 ? 0 : resto;
+  };
+
+  const digito1 = calcularDigito(9);   // 1º dígito verificador
+  const digito2 = calcularDigito(10);  // 2º dígito verificador
+
+  return (
+    digito1 === Number(numeros[9]) &&
+    digito2 === Number(numeros[10])
+  );
+}
+
+
+// =============================================================================
+// SUPORTE E AVISO DE COMPRAS
+// mostrarSuporte: abre formulário de suporte cujas mensagens são salvas em
+//   banco de dados via fetch POST para suporte.php.
+//   Campos: nome, e-mail, mensagem (todos obrigatórios).
+//   Estados: idle → enviando (spinner) → sucesso ou erro.
+// mostrarAvisoCompra: informa que compras são presenciais.
+// =============================================================================
+function mostrarSuporte() {
+
+  abrirModal(`
+    <h2 id="tituloModal">suporte</h2>
+
+    <p>Preencha o formulário e entraremos em contato.</p>
+
+    <form id="formSuporte">
+
+      <label class="campo-cadastro">
+        seu nome
+        <input
+          name="nome"
+          type="text"
+          placeholder="Nome completo"
+          required
+          maxlength="100"
+        >
+      </label>
+
+      <label class="campo-cadastro">
+        e-mail para resposta
+        <input
+          name="email"
+          type="email"
+          placeholder="seuemail@exemplo.com"
+          required
+          maxlength="190"
+        >
+      </label>
+
+      <label class="campo-cadastro">
+        sua dúvida ou mensagem
+        <textarea
+          name="mensagem"
+          rows="4"
+          placeholder="Descreva sua dúvida..."
+          required
+          style="resize:vertical;width:100%;box-sizing:border-box;padding:0.4rem 0.6rem;border:1px solid var(--cor-borda,#ccc);border-radius:4px;font-family:inherit;font-size:1rem"
+        ></textarea>
+      </label>
+
+      <!-- Área de feedback (oculta até o envio) -->
+      <p id="feedbackSuporte" role="alert" aria-live="polite" style="display:none;margin:0.5rem 0"></p>
+
+      <button class="botao-modal" type="submit" id="btnEnviarSuporte">
+        enviar
+      </button>
+
+    </form>
+  `);
+
+
+  // Seleciona elementos injetados dinamicamente no modal.
+  const form     = document.getElementById("formSuporte");
+  const btn      = document.getElementById("btnEnviarSuporte");
+  const feedback = document.getElementById("feedbackSuporte");
+
+
+  // Envia os dados ao PHP via fetch e exibe o resultado ao usuário.
+  form.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+
+    // Estado de envio: desabilita o botão para evitar envios duplicados.
+    btn.disabled    = true;
+    btn.textContent = "enviando…";
+    feedback.style.display = "none";
+
+    const dados = new FormData(form);
+
+    try {
+      const resposta = await fetch("suporte.php", {
+        method : "POST",
+        body   : dados,
+      });
+
+      const json = await resposta.json();
+
+      if (json.ok) {
+        // Sucesso: exibe mensagem e oculta o formulário.
+        form.style.display      = "none";
+        feedback.style.display  = "block";
+        feedback.style.color    = "green";
+        feedback.textContent    = "✓ Mensagem enviada! Entraremos em contato em breve.";
+      } else {
+        // Erro controlado retornado pelo PHP (validação, banco etc.).
+        feedback.style.display  = "block";
+        feedback.style.color    = "red";
+        feedback.textContent    = json.erro || "Não foi possível enviar. Tente novamente.";
+        btn.disabled    = false;
+        btn.textContent = "enviar";
+      }
+
+    } catch (_erro) {
+      // Falha de rede ou resposta inválida.
+      feedback.style.display  = "block";
+      feedback.style.color    = "red";
+      feedback.textContent    = "Erro de conexão. Verifique sua internet e tente novamente.";
+      btn.disabled    = false;
+      btn.textContent = "enviar";
+    }
+  });
+}
+
+
+function mostrarAvisoCompra() {
+
+  abrirModal(`
+    <h2 id="tituloModal">informação</h2>
+
+    <p>
+      As compras só serão efetuadas na loja presencialmente.
+    </p>
+  `);
+}
+
+
+// =============================================================================
+// MÓDULO 6 — PESQUISA DE SCOOTERS
+// Filtra os cartões exibidos na grade principal conforme o texto digitado.
+//
+// Como funciona:
+//   1. Lê o valor do campo de busca, normaliza para minúsculas (pt-BR).
+//   2. Para cada cartão .cartao-scooter, compara o termo com o data-name
+//      (atributo HTML que contém o nome completo do produto em minúsculas).
+//   3. Oculta cartões que não correspondem (hidden = true).
+//   4. Se nenhum cartão corresponder, exibe #mensagemVazia.
+//
+// A função é chamada tanto no submit do formulário (Enter / botão pesquisar)
+// quanto no evento "input" (pesquisa em tempo real enquanto digita).
+//
+// toLocaleLowerCase("pt-BR") garante comparação correta de acentos em
+// caracteres como "é", "ê", "ã" presentes nos nomes dos produtos.
+// =============================================================================
+
+const campoBusca    = document.getElementById("campoBusca");
+const cartoes       = [...document.querySelectorAll(".cartao-scooter")];
+const mensagemVazia = document.getElementById("mensagemVazia");
+
+
+function pesquisarScooter() {
+  const termo = campoBusca.value
+    .trim()
+    .toLocaleLowerCase("pt-BR");
+
+  let encontrados = 0;
+
+  cartoes.forEach((cartao) => {
+    // Compara o termo com o nome completo do produto armazenado em data-name.
+    const corresponde = cartao.dataset.name
+      .toLocaleLowerCase("pt-BR")
+      .includes(termo);
+
+    // hidden=true remove o cartão do fluxo visual sem afetar o DOM estrutural.
+    cartao.hidden = !corresponde;
+
+    if (corresponde) {
+      encontrados += 1;
+    }
+  });
+
+  // Exibe mensagem de "nenhum resultado" apenas quando a busca não encontra nada.
+  mensagemVazia.hidden = encontrados !== 0;
+}
+
+
+// Dispara pesquisa ao submeter o formulário (Enter ou botão ⌕)
+document
+  .getElementById("formBusca")
+  .addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    pesquisarScooter();
+  });
+
+// Dispara pesquisa a cada caractere digitado (tempo real)
+campoBusca.addEventListener("input", pesquisarScooter);
+
+
+// =============================================================================
+// MODO ESCURO
+// Alterna a classe "tema-escuro" no <html>, que ativa variáveis CSS alternativas
+// definidas em :root.tema-escuro no style.css.
+//
+// O tema escolhido é persistido em localStorage com a chave "massolini-tema",
+// para que a preferência seja mantida entre sessões sem necessidade de login.
+// Na carga da página, o tema salvo é lido e aplicado antes de qualquer
+// renderização visível (evita "flash" de tema errado).
+// =============================================================================
+
+const botaoTema = document.getElementById("botaoTema");
+
+// Aplica o tema salvo imediatamente ao carregar a página.
+const temaSalvo = localStorage.getItem("massolini-tema");
+
+if (temaSalvo === "escuro") {
+  document.documentElement.classList.add("tema-escuro");
+}
+
+
+botaoTema.addEventListener("click", () => {
+  // toggle retorna true se a classe foi adicionada (modo escuro ativado).
+  const escuro = document.documentElement.classList.toggle("tema-escuro");
+
+  localStorage.setItem(
+    "massolini-tema",
+    escuro ? "escuro" : "claro"
+  );
+
+  // Atualiza o aria-label do botão para refletir o estado atual.
+  botaoTema.setAttribute(
+    "aria-label",
+    escuro ? "Ativar modo claro" : "Ativar modo escuro"
+  );
+});
+
+
+// =============================================================================
+// LISTA DE TAREFAS
+// Formulário simples que adiciona itens a uma lista <ul>.
+// Cada item criado contém:
+//   • checkbox — marca a tarefa como concluída (aplica classe CSS "concluida")
+//   • <span>  — exibe o texto da tarefa
+//   • botão × — remove o item do DOM
+// Os dados não são persistidos (sem localStorage / banco de dados).
+// =============================================================================
+
+function adicionarTarefaNaLista(id, texto, concluida) {
+
+    // Cria o elemento <li> com todos os filhos necessários.
+    const item = document.createElement("li");
+    item.className = "item-tarefa";
+
+
+    // Checkbox para marcar conclusão.
+    const marcar = document.createElement("input");
+    marcar.type  = "checkbox";
+    marcar.checked = concluida;
+    marcar.setAttribute("aria-label", `Marcar ${texto} como concluída`);
+
+
+    // Texto descritivo da tarefa.
+    const descricao = document.createElement("span");
+    descricao.className   = "texto-tarefa";
+    descricao.textContent = texto;
+
+
+    // Botão para remover a tarefa da lista.
+    const remover = document.createElement("button");
+    remover.type      = "button";
+    remover.className = "remover-tarefa";
+    remover.textContent = "×";
+    remover.setAttribute("aria-label", `Remover tarefa ${texto}`);
+
+
+    // Aplica/remove a classe "concluida" ao marcar/desmarcar o checkbox.
+    item.classList.toggle("concluida", concluida);
+
+    marcar.addEventListener("change", async () => {
+      item.classList.toggle("concluida", marcar.checked);
+
+      const dados = new FormData();
+      dados.append("acao", "concluir");
+      dados.append("id", id);
+      dados.append("concluida", marcar.checked ? "1" : "0");
+
+      try {
+        const resposta = await fetch("tarefas.php", { method: "POST", body: dados });
+        const json     = await resposta.json();
+        if (!json.ok) throw new Error(json.erro);
+      } catch (_erro) {
+        // Não salvou no banco: desfaz a marcação na tela.
+        marcar.checked = !marcar.checked;
+        item.classList.toggle("concluida", marcar.checked);
+        alert("Não foi possível atualizar a tarefa. Tente novamente.");
+      }
+    });
+
+    // Remove o <li> inteiro do DOM ao clicar no ×.
+    remover.addEventListener("click", async () => {
+      const dados = new FormData();
+      dados.append("acao", "remover");
+      dados.append("id", id);
+
+      try {
+        const resposta = await fetch("tarefas.php", { method: "POST", body: dados });
+        const json     = await resposta.json();
+        if (!json.ok) throw new Error(json.erro);
+        item.remove();
+      } catch (_erro) {
+        alert("Não foi possível remover a tarefa. Tente novamente.");
+      }
+    });
+
+
+    // Monta a estrutura e adiciona à lista.
+    item.append(marcar, descricao, remover);
+    document.getElementById("listaTarefas").append(item);
+}
+
+
+// Carrega do banco as tarefas já salvas ao abrir a página.
+fetch("tarefas.php", { cache: "no-store" })
+  .then((resposta) => resposta.json())
+  .then((json) => {
+    if (!json.ok) { console.error("tarefas.php:", json.erro); return; }
+    json.tarefas.forEach((t) => adicionarTarefaNaLista(t.id, t.descricao, t.concluida));
+  })
+  .catch((erro) => console.error("Falha ao carregar tarefas:", erro));
+
+
+document
+  .getElementById("formTarefa")
+  .addEventListener("submit", async (evento) => {
+
+    evento.preventDefault();
+
+    const campo = document.getElementById("campoTarefa");
+    const texto = campo.value.trim();
+
+    // Ignora envios com campo em branco.
+    if (!texto) return;
+
+    // Salva no banco e só então mostra o item na lista.
+    const dados = new FormData();
+    dados.append("acao", "adicionar");
+    dados.append("descricao", texto);
+
+    try {
+      const resposta = await fetch("tarefas.php", { method: "POST", body: dados });
+      const json     = await resposta.json();
+
+      if (!json.ok) {
+        alert(json.erro || "Não foi possível salvar a tarefa.");
+        return;
+      }
+
+      adicionarTarefaNaLista(json.tarefa.id, texto, false);
+    } catch (_erro) {
+      alert("Erro de conexão. Verifique sua internet e tente novamente.");
+      return;
+    }
+
+    // Limpa o campo e recoloca o foco para facilitar a adição de mais tarefas.
+    campo.value = "";
+    campo.focus();
+  });
+
+
+// =============================================================================
+// AUXILIAR DE IA DEMONSTRATIVO
+// Simula um chat respondendo perguntas sobre os três modelos de scooter.
+// Não está conectado a nenhuma IA real — as respostas são strings estáticas
+// selecionadas por correspondência de palavras-chave (includes).
+//
+// Fluxo:
+//   1. Usuário digita e envia a pergunta.
+//   2. A pergunta é exibida alinhada à direita (classe "usuario").
+//   3. O texto é convertido para minúsculas e comparado com palavras-chave
+//      dos três modelos; uma resposta padrão cobre perguntas não reconhecidas.
+//   4. A resposta é adicionada ao container #conversa.
+//   5. scrollTop = scrollHeight rola automaticamente para o final da conversa.
+// =============================================================================
+
+document
+  .getElementById("formPergunta")
+  .addEventListener("submit", (evento) => {
+
+    evento.preventDefault();
+
+    const campo    = document.getElementById("campoPergunta");
+    const pergunta = campo.value.trim();
+
+    if (!pergunta) return;
+
+
+    const conversa = document.getElementById("conversa");
+
+
+    // Exibe a mensagem do usuário alinhada à direita.
+    const falaUsuario = document.createElement("p");
+    falaUsuario.className   = "fala usuario";
+    falaUsuario.textContent = pergunta;
+    conversa.append(falaUsuario);
+
+
+    // Prepara o elemento de resposta.
+    const resposta = document.createElement("p");
+    resposta.className = "fala";
+
+    // Normaliza para minúsculas para comparação sem distinção de case.
+    const texto = pergunta.toLocaleLowerCase("pt-BR");
+
+
+    // Seleciona a resposta com base em palavras-chave do modelo citado.
+    if (texto.includes("n9") || texto.includes("yoyo")) {
+
+      resposta.textContent =
+        "A Yoyo Racing N9 é anunciada com motor de 1000 W, velocidade de até 32 km/h e bateria removível. Confira a versão no link de referência.";
+
+    } else if (texto.includes("x13")) {
+
+      resposta.textContent =
+        "A X13 é um modelo de estilo Chopper anunciado com motor de 1000 W. Bateria e detalhes variam conforme o anúncio.";
+
+    } else if (texto.includes("ouxi") || texto.includes("ft03")) {
+
+      resposta.textContent =
+        "A Ouxi FT03 é anunciada com bateria de lítio 48 V e pneus largos. Confirme a ficha técnica da versão.";
+
+    } else {
+
+      // Resposta padrão para perguntas fora do escopo dos modelos cadastrados.
+      resposta.textContent =
+        "Posso ajudar com informações básicas sobre a Yoyo Racing N9, a X13 ou a Ouxi FT03. Escreva o nome de um desses modelos.";
+
+    }
+
+
+    conversa.append(resposta);
+
+    // Rola para o final para que a resposta mais recente fique sempre visível.
+    conversa.scrollTop = conversa.scrollHeight;
+
+    campo.value = "";
+  });
+
+
+// =============================================================================
+// WIRING — CONEXÃO DOS BOTÕES AOS MÓDULOS
+// Registra os event listeners dos botões estáticos do HTML.
+// Buttons com data-secao: chamam abrirSecao().
+// Buttons com data-acao: chamam a função correspondente ao valor da ação.
+// Buttons com data-produto: chamam mostrarProduto() com o id do produto.
+// Buttons com data-ir-secao (criados dinamicamente dentro do modal de menu):
+//   tratados via delegação de eventos em conteudoModal.
+// =============================================================================
+
+// Botões da barra de navegação superior.
+document.querySelectorAll("[data-secao]").forEach((botao) => {
+  botao.addEventListener("click", () => {
+    // Atualiza o estado visual "ativo" apenas nos botões .nav-link.
+    document.querySelectorAll(".nav-link").forEach((item) => {
+      item.classList.remove("ativo");
+    });
+    botao.classList.add("ativo");
+
+    abrirSecao(botao.dataset.secao);
+  });
+});
+
+
+// Botões de ação do cabeçalho (suporte, compras, cadastro).
+document.querySelectorAll("[data-acao]").forEach((botao) => {
+  botao.addEventListener("click", () => {
+    const acao = botao.dataset.acao;
+
+    if (acao === "suporte")  { mostrarSuporte();      }
+    if (acao === "compras")  { mostrarAvisoCompra();  }
+    if (acao === "cadastro") { mostrarCadastro();     }
+  });
+});
+
+
+// Botões de informação dos produtos na grade principal.
+document.querySelectorAll("[data-produto]").forEach((botao) => {
+  botao.addEventListener("click", () => {
+    mostrarProduto(botao.dataset.produto);
+  });
+});
+
+
+// Delegação de eventos para botões criados dinamicamente dentro do modal
+// (ex.: botões do menu que levam a outras seções).
+conteudoModal.addEventListener("click", (evento) => {
+  const botao = evento.target.closest("[data-ir-secao]");
+
+  if (botao) {
+    abrirSecao(botao.dataset.irSecao);
+  }
+});

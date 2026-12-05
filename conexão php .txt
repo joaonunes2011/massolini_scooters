@@ -1,0 +1,27 @@
+CONEXÃO PHP
+
+
+
+<?php
+/**
+ * conexao.php — Conexão PDO compartilhada pelos endpoints (suporte.php, cadastro.php).
+ * Dados do MySQL do InfinityFree (painel > MySQL Databases).
+ * Preencha DB_PASS com a senha da sua conta (vPanel) e não publique este arquivo.
+ */
+
+define('DB_HOST', 'sql209.infinityfree.com');
+define('DB_NAME', 'if0_43527686_massolini');
+define('DB_USER', 'if0_43527686');
+define('DB_PASS', '1840jvmb');
+define('DB_CHARSET', 'utf8mb4');
+
+function conectar(): PDO
+{
+    $dsn = sprintf('mysql:host=%s;dbname=%s;charset=%s', DB_HOST, DB_NAME, DB_CHARSET);
+
+    return new PDO($dsn, DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+}

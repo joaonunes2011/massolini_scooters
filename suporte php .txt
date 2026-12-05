@@ -1,0 +1,92 @@
+SUPORTE PHP 
+
+
+
+<?php
+/**
+ * suporte.php — Endpoint de suporte ao cliente
+ * Recebe POST com nome, email e mensagem;
+ * insere na tabela suporte_mensagens e retorna JSON.
+ *
+ * Uso: fetch("suporte.php", { method: "POST", body: formData })
+ */
+
+// ── Configurações de conexão (ajuste para seu ambiente) ─────────────────────
+require_once __DIR__ . '/conexao.php';
+// ────────────────────────────────────────────────────────────────────────────
+
+header('Content-Type: application/json; charset=utf-8');
+
+// Só aceita POST
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['ok' => false, 'erro' => 'Método não permitido.']);
+    exit;
+}
+
+// ── Lê e sanitiza os campos ──────────────────────────────────────────────────
+$nome     = trim($_POST['nome']     ?? '');
+$email    = trim($_POST['email']    ?? '');
+$mensagem = trim($_POST['mensagem'] ?? '');
+
+// ── Validação básica ─────────────────────────────────────────────────────────
+$erros = [];
+
+if ($nome === '') {
+    $erros[] = 'O campo nome é obrigatório.';
+} elseif (mb_strlen($nome) > 100) {
+    $erros[] = 'O nome deve ter no máximo 100 caracteres.';
+}
+
+if ($email === '') {
+    $erros[] = 'O campo e-mail é obrigatório.';
+} elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $erros[] = 'Informe um e-mail válido.';
+} elseif (mb_strlen($email) > 190) {
+    $erros[] = 'O e-mail deve ter no máximo 190 caracteres.';
+}
+
+if ($mensagem === '') {
+    $erros[] = 'O campo mensagem é obrigatório.';
+}
+
+if (!empty($erros)) {
+    http_response_code(422);
+    echo json_encode(['ok' => false, 'erro' => implode(' ', $erros)]);
+    exit;
+}
+
+// ── Conexão PDO ──────────────────────────────────────────────────────────────
+try {
+    $dsn = sprintf(
+        'mysql:host=%s;dbname=%s;charset=%s',
+        DB_HOST, DB_NAME, DB_CHARSET
+    );
+    $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+} catch (PDOException $e) {
+    http_response_code(500);
+    // Não expõe detalhes internos ao cliente
+    echo json_encode(['ok' => false, 'erro' => 'Erro ao conectar ao banco de dados.']);
+    exit;
+}
+
+// ── Insert na tabela suporte_mensagens ───────────────────────────────────────
+try {
+    $stmt = $pdo->prepare(
+        'INSERT INTO suporte_mensagens (nome, email, mensagem) VALUES (:nome, :email, :mensagem)'
+    );
+    $stmt->execute([
+        ':nome'     => $nome,
+        ':email'    => $email,
+        ':mensagem' => $mensagem,
+    ]);
+
+    echo json_encode(['ok' => true, 'mensagem' => 'Dúvida enviada com sucesso!']);
+} catch (PDOException $e) {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'erro' => 'Não foi possível salvar sua mensagem. Tente novamente.']);
+}
